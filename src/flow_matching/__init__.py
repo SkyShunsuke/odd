@@ -7,5 +7,3 @@
 __version__ = "1.0.10"
 
 from src.flow_matching.velocity_model import VelocityField
-from src.flow_matching.closed_fm import LocalizedClosedFM
-from src.flow_matching.shortcut_models import ShortcutVelocityField

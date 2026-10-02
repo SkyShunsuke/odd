@@ -14,26 +14,20 @@ from torch.cuda import Event as CUDAEvent
 from src.models import init_model
 from src.datasets import build_dataset
 from src.backbones import get_backbone, get_backbone_feature_shape, get_normalization_func
-from src.flow_matching import VelocityField, ShortcutVelocityField
+from src.flow_matching import VelocityField
 from src.utils.distributed import init_distributed_mode, get_rank, get_world_size
 from src.utils.distributed import is_main_process as is_main
 from src.utils.log import setup_logging, get_logger, AverageMeter
 from src.utils.opt.optimizer import build_optimizer, save_checkpoint, load_checkpoint
 from src.utils.opt.scheduler import get_cosine_wd_scheduler, get_warmup_cosine_lr_scheduler
 from src.utils.opt.scaler import get_gradient_scaler
-from src.vfad.eval_recon import evaluate_recon as eval
 from src.vfad.visualize import generate_samples, save_samples
 
 logging.basicConfig(stream=sys.stdout, level=logging.INFO)
 logger = logging.getLogger()
 
 def main(params, args):
-    """XXX for VFAD training.
-    We use following terms in the code:
-    - 
-    - 
-    - 
-    """
+    """Train the flow-matching velocity field on frozen-backbone latents."""
     # init distributed mode
     init_distributed_mode(args)
 
@@ -102,26 +96,19 @@ def main(params, args):
     
     logger.info(f"Building datasets... with config: \\ {params['data']}")
     train_bs = params['data']['train_batch_size']
-    test_bs = params['data'].get('test_batch_size', train_bs)
     train_dataset = build_dataset(train=True, **params['data'])
-    test_dataset = build_dataset(train=False, **params['data'])
-    
+
     if isinstance(train_dataset, torch.utils.data.ConcatDataset):
         num_classes = len(train_dataset.datasets)
     else:
         num_classes = 1
     logger.info(f"Number of classes: {num_classes}")
-    
+
     train_sampler = torch.utils.data.distributed.DistributedSampler(
         dataset=train_dataset,
         num_replicas=world_size,
         rank=rank)
-    test_sampler = torch.utils.data.distributed.DistributedSampler(
-        dataset=test_dataset,
-        num_replicas=world_size,
-        rank=rank
-    )
-    
+
     train_loader = torch.utils.data.DataLoader(
         train_dataset,
         sampler=train_sampler,
@@ -131,24 +118,12 @@ def main(params, args):
         persistent_workers=params['data'].get('persistent_workers', True),
         drop_last=True,
     )
-    test_loader = torch.utils.data.DataLoader(
-        test_dataset,
-        sampler=test_sampler,
-        batch_size=test_bs,
-        pin_memory=params['data'].get('pin_memory', True),
-        num_workers=params['data'].get('num_workers', 4),
-        persistent_workers=params['data'].get('persistent_workers', True),
-        drop_last=False,
-    )
     ipe = len(train_loader)
     logger.info(f"Data loaders built. Number of training samples: {len(train_dataset)}, "
-                f"Number of test samples: {len(test_dataset)}, "
                 f"Iterations per epoch: {ipe}")
     
     feat_sz = get_backbone_feature_shape(model_name=params['model']['backbone']['model_name'],)
     fe = get_backbone(**params['model']['backbone'])
-    feat_norm_method = params['model']['backbone'].get('normalization', None)
-    
     feat_norm_method = params['model']['backbone'].get('normalization', None)
     norm_fn = get_normalization_func(feat_norm_method)
     fe.to(device).eval()
@@ -166,26 +141,7 @@ def main(params, args):
     logger.info(f"Flow Matching Prediction Type: {pred_type}, Loss Type: {loss_type}")
     logger.info(f"Using partial time sampling with {train_steps} training steps." if train_steps > 0 else "Using full time sampling.")
     model = init_model(input_sz=feat_sz, num_classes=num_classes, **params['model']).to(device)
-    vf_type = params['flow_matching'].get('vf_type', 'shortcut')
-    if vf_type == 'plain':
-        vf = VelocityField(
-            model=model,
-            input_sz=feat_sz,
-            scheduler_name=params['flow_matching']['scheduler']['name'],
-            solver_name=params['flow_matching']['solver']['name'],
-            loss_type=loss_type,
-            pred_type=pred_type,
-            train_steps=train_steps,
-            t_scheduler_train=t_scheduler_train,
-            t_scheduler_infer=t_scheduler_infer,
-            t_mu=t_mu,
-            t_sigma=t_sigma,
-            div_eps=div_eps,
-            scheduler_params=params['flow_matching']['scheduler'].get('params', None),
-            solver_params=params['flow_matching']['solver'].get('params', None),
-        )
-    else:
-        vf = ShortcutVelocityField(
+    vf = VelocityField(
         model=model,
         input_sz=feat_sz,
         scheduler_name=params['flow_matching']['scheduler']['name'],
@@ -200,20 +156,7 @@ def main(params, args):
         div_eps=div_eps,
         scheduler_params=params['flow_matching']['scheduler'].get('params', None),
         solver_params=params['flow_matching']['solver'].get('params', None),
-        shortcut_factor=params['flow_matching'].get('shortcut_factor', 7),
-        tau=params['flow_matching'].get('tau', 0.1),
-        ema_decay=params['flow_matching'].get('ema_decay', 0.99),
     )
-    # from src.diffusion.denoiser import Denoiser
-    # vf = Denoiser(
-    #     model=model,
-    #     input_sz=feat_sz,
-    #     scheduler_name=params['flow_matching']['scheduler']['name'],
-    #     solver_name=params['flow_matching']['solver']['name'],
-    #     loss_fn=loss_type,
-    #     scheduler_params=params['flow_matching']['scheduler'].get('params', None),
-    #     num_sampling_steps=params['flow_matching']['solver'].get('num_sampling_steps', 10),
-    # )
     logger.info(f"Velocity Field Model {params['model']['model_name']} has been initialized.")
     
     # optimizer, scheduler, scaler
@@ -267,11 +210,6 @@ def main(params, args):
         wd_scheduler.step()
         lr_scheduler.step()
 
-    # -- evaluation setup
-    eval_freq = params['logging']['eval']['eval_epoch_freq']
-    eval_params = params['logging']['eval']
-    save_best = params['logging']['ckpt'].get('save_best', True)
-    
     # -- visualization setup
     vis_freq = params['logging'].get('vis', {}).get('vis_epoch_freq', None)
     vis_steps = params['logging'].get('vis', {}).get('steps', 10)
@@ -280,8 +218,7 @@ def main(params, args):
     num_samples_per_class = params['logging'].get('vis', {}).get('num_samples_per_class', 10)
 
     logger.info(f"Starting training for {num_epochs} epochs...")
-    best_mad = 0.0 if save_best else 1e4
-    
+
     all_latents = {}
     train_loader_all = torch.utils.data.DataLoader(
         train_dataset,
@@ -306,16 +243,7 @@ def main(params, args):
             latent = z1[i].detach().cpu()
             all_latents[path] = latent
     logger.info(f"Extracted latents for all training samples. Total: {len(all_latents)}")
-    
-    # compute sigma data for latents
-    # sigma_data := sqrt(E[(z - E[z])^2]) for z in latents
-    # latent_stack = torch.stack(list(all_latents.values()), dim=0)  # (N, C, H, W)
-    # latent_mean = latent_stack.mean(dim=0, keepdim=True)  # (1, C, H, W)
-    # latent_var = ((latent_stack - latent_mean) ** 2).mean(dim=0, keepdim=True)  # (1, C, H, W)
-    # sigma_data = torch.sqrt(latent_var).squeeze().cpu().numpy()  # (C, H, W)
-    # sigma_data = sigma_data.mean()  # scalar
-    # logger.info(f"Computed sigma_data for latents: {sigma_data:.6f}")
-    
+
     for epoch in range(start_epoch, num_epochs + 1):
         logger.info(f"Starting epoch {epoch}/{num_epochs}")
 
@@ -334,18 +262,9 @@ def main(params, args):
             path = batch["path"]
             imgs, labels = imgs.to(device, non_blocking=True), labels.to(device, non_blocking=True)
 
-            # -- feature extraction (sample z1)
+            # -- fetch pre-extracted latents for the batch (z1)
             start, end = CUDAEvent(enable_timing=True), CUDAEvent(enable_timing=True)
             start.record()
-            with torch.no_grad():
-                pass
-                # z1 = imgs
-                # out = fe(batch)
-                # z1 = out["fusion_feature_map"]
-                # z1, _ = fe(imgs)  # (B, c, h, w)
-                # z1 = fe.encode(imgs).sample().mul_(0.18215)  # (B, c, h, w)
-            
-            # collate latents for the batch
             z1_list = []
             for i in range(len(labels)):
                 path_i = path[i]
@@ -385,10 +304,6 @@ def main(params, args):
                 if opt_params['clip_grad'] > 0.0:
                     torch.nn.utils.clip_grad_norm_(vf.parameters(), opt_params['clip_grad'])
                 optimizer.step()
-                
-            # -- update EMA model
-            if hasattr(vf.module, 'update_ema'):
-                vf.module.update_ema()
 
             # -- update meters
             loss = loss.item()
@@ -450,50 +365,6 @@ def main(params, args):
                     f"Avg FE Time: {fe_time_meter.avg:.4f}ms, "
                     f"Avg VF Time: {vf_time_meter.avg:.4f}ms.")
         
-        # -- evaluate
-        if epoch % eval_freq == 0:
-            eval_results = eval(
-                vf=vf,
-                fe=fe,
-                norm_fn=norm_fn,
-                dataloader=test_loader,
-                device=device,
-                img_sz=(params['data']['img_size'], params['data']['img_size']),
-                verbose=True,
-                use_bfloat16=opt_params['use_bfloat16'],
-                distributed=args.distributed,
-                eval_params=eval_params, 
-                noise_shape=feat_sz
-            )
-            mad = eval_results['average']['mad']
-            
-            # -- log eval results
-            if is_main():
-                log_step = (epoch - 1) * ipe + step
-                if use_csv:
-                    eval_log_dict = {'epoch': epoch}
-                    eval_log_dict.update(eval_results)
-                    csv_logger.log_metrics(eval_log_dict, step=log_step)
-                
-                if use_tensorboard:
-                    tensorboard_logger.log_metrics(eval_results, step=log_step)
-                
-                if use_wandb:
-                    wandb_logger.log_metrics(eval_results, step=log_step)
-                    
-                if mad > best_mad:
-                    best_mad = mad
-                    save_checkpoint(
-                        save_path=os.path.join(ckpt_logdir, f'ckpt_best.pth'),
-                        epoch=epoch,
-                        model=vf,
-                        opt=optimizer,
-                        scaler=scaler,
-                        lr_scheduler=lr_scheduler,
-                        wd_scheduler=wd_scheduler,
-                    )
-                    logger.info(f"New best model saved at epoch {epoch} with MAD: {best_mad:.4f}")
-        
         # -- visualization
         if epoch % vis_freq == 0 and is_main():
             logger.info(f"Generating visualization samples at epoch {epoch}...")    
@@ -518,11 +389,10 @@ def main(params, args):
             logger.info(f"Visualization samples saved at epoch {epoch}.")
         torch.distributed.barrier()
             
-        # -- save checkpoint
-        ckpt_epoch_list = params['logging']['ckpt'].get('ckpt_epoch_list', [])
-        if (epoch % params['logging']['ckpt']['ckpt_epoch_freq'] == 0 or epoch in ckpt_epoch_list) and is_main():
+        # -- save checkpoint at the last epoch
+        if epoch == num_epochs and is_main():
             save_checkpoint(
-                save_path=os.path.join(ckpt_logdir, f'ckpt_epoch_{epoch}.pth'),
+                save_path=os.path.join(ckpt_logdir, 'ckpt_last.pth'),
                 epoch=epoch,
                 model=vf,
                 opt=optimizer,
@@ -530,19 +400,8 @@ def main(params, args):
                 lr_scheduler=lr_scheduler,
                 wd_scheduler=wd_scheduler,
             )
-        elif params['logging']['ckpt']['save_latest'] and is_main():
-            save_checkpoint(
-                save_path=os.path.join(ckpt_logdir, 'checkpoint_latest.pth'),
-                epoch=epoch,
-                model=vf,
-                opt=optimizer,
-                scaler=scaler,
-                lr_scheduler=lr_scheduler,
-                wd_scheduler=wd_scheduler,
-            )
-        else:
-            pass
-    
+            logger.info(f"Final checkpoint saved at epoch {epoch}.")
+
     # -- close loggers
     if is_main():
         if use_wandb:
@@ -558,20 +417,3 @@ def main(params, args):
 
     # -- end of main
     logger.info("Training completed. Training results are saved.")
-    
-    
-        
-      
-            
-    
-        
-            
-            
-            
-            
-            
-            
-            
-            
-    
-    

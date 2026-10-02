@@ -14,7 +14,7 @@ def parse_args():
         type=str,
         default="train",
         required=True,
-        choices=["train", "eval", "eval_optimal"],
+        choices=["train", "eval"],
     )
 
     ### Loaded from torchrun
@@ -36,8 +36,7 @@ def main(params, args):
     """Dispatch the requested task.
 
     - train: train the flow-matching velocity field on frozen-backbone latents.
-    - eval: evaluate a trained checkpoint (reconstruction / inversion / density).
-    - eval_optimal: evaluate the closed-form optimal denoiser (no checkpoint).
+    - eval: evaluate a trained checkpoint (reconstruction-based detection).
     """
     task = args.task
     if task == "train":
@@ -46,9 +45,6 @@ def main(params, args):
     elif task == "eval":
         from src.vfad.eval import main as vfad_eval
         vfad_eval(params, args)
-    elif task == "eval_optimal":
-        from src.vfad.eval_optimal_denoiser import main as vfad_eval_optimal
-        vfad_eval_optimal(params, args)
     else:
         raise ValueError(f"Unknown task: {task}")
 

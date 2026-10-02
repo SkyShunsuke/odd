@@ -36,32 +36,24 @@ model:
     pretrained: true
   class_dropout_prob: 0.0
   cond_channels: 768
-  depth: 12
-  hidden_size: 768
+  depth: 16            # DiT-G (as in FlowAD realiad_ditG_enet.yaml)
+  hidden_size: 2048
   learn_sigma: false
   mlp_ratio: 4.0
   model_name: dit
-  num_heads: 12
-  patch_size: 1
+  num_heads: 16
+  patch_size: 2
   t_scale: 1000
   use_class_labels: true
 resume:
-  resume_path: ./logs/mvtec_dit_fm/checkpoints/ckpt_best.pth
+  resume_path: ./logs/mvtec_dit_fm/checkpoints/ckpt_last.pth
 logging:
   log_dir: logs/mvtec_dit_fm/
   eval:
-    eval_strategy: recon   # options: 'density', 'recon', 'inversion'
-    exact_divergence: false
-    steps: 1
     ablation_steps: [1, 2, 4, 8, 20, 40, 80, 200]   # default: [-1] disables the sweep
-    # for density estimation if eval_strategy is 'density'
-    hutchinson_samples: 10
-    hutchinson_batch_size: 2
-    # for reconstruction if eval_strategy is 'recon'
-    inv_steps: 20
-    recon_steps: 1         # reconstruction uses inv/recon steps instead of 'steps'
+    recon_steps: 1         # overridden per sweep entry of ablation_steps
     inv_stop_time: 0.1     # CondOT perturbation time t0 (smaller = more noise)
     solver_name: euler
-    img_score_agg: diff+sum
+    img_score_agg: sum
     metrics: [img_auroc, img_ap, img_f1max, px_auroc, px_ap, px_f1max, px_aupro]
     save_dir: null

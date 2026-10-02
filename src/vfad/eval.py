@@ -1,11 +1,3 @@
-import torch
-import torch.nn.functional as F
-import numpy as np
-from tqdm import tqdm
-
-from src.flow_matching import VelocityField, ShortcutVelocityField
-
-
 import os
 
 import torch
@@ -19,24 +11,17 @@ import pandas as pd
 from src.models import init_model
 from src.datasets import build_dataset
 from src.backbones import get_backbone, get_backbone_feature_shape, get_normalization_func
+from src.flow_matching import VelocityField
 from src.utils.distributed import init_distributed_mode, get_rank, get_world_size
 from src.utils.distributed import is_main_process as is_main
 from src.utils.log import setup_logging, get_logger
 from src.utils.opt.optimizer import load_model_only
-from src.vfad.eval_inversion import evaluate_inv
-from src.vfad.eval_density import evaluate_density
 from src.vfad.eval_recon import evaluate_recon
 
-import logging
 logger = logging.getLogger(__name__)
 
 def main(params, args):
-    """XXX for VFAD evaluation.
-    We use following terms in the code:
-    - 
-    - 
-    - 
-    """
+    """Evaluate a trained checkpoint with reconstruction-based anomaly detection."""
     # init distributed mode
     init_distributed_mode(args)
 
@@ -160,19 +145,8 @@ def main(params, args):
     
     # -- evaluation setup
     eval_params = params['logging']['eval']
-    eval_strategy = eval_params.get('eval_strategy', 'inversion') if eval_params is not None else 'inversion'
-    if eval_strategy == 'inversion':
-        logger.info("Using inversion-based evaluation strategy.")
-        eval_func = evaluate_inv
-    elif eval_strategy == 'density':
-        logger.info("Using density-estimation-based evaluation strategy.")
-        eval_func = evaluate_density
-    elif eval_strategy == 'recon':
-        logger.info("Using reconstruction-based evaluation strategy.")
-        eval_func = evaluate_recon
-    else:
-        raise ValueError(f"Unknown evaluation strategy: {eval_strategy}")
-    
+    eval_func = evaluate_recon
+
     vf.eval()
 
     # -- evaluate
