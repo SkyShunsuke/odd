@@ -4,10 +4,12 @@
 
 ![One-step reconstruction and the effect of extra denoising steps](assets/teaser.png)
 
-| Experiments | Entry point | Guide |
+All four modalities use [main.py](main.py). The dataset selects the input pipeline, configuration and scoring rules. Training, reconstruction and evaluation share the same [core](src/core).
+
+| Experiments | Configuration | Guide |
 |---|---|---|
-| Table 1, image sweeps and empirical patch velocity | `main.py` | [Image experiments](EXPERIMENTS.md) |
-| Table 2, skeleton video, point clouds and time series | `modalities.py` | [Data layouts, commands and reference results](MODALITIES.md) |
+| Table 1, image sweeps and empirical patch velocity | [Image](configs/image.yaml) | [Image experiments](EXPERIMENTS.md) |
+| Table 2, skeleton video, point clouds and time series | [Video](configs/video.yaml), [point cloud](configs/pointcloud.yaml), [time series](configs/timeseries.yaml) | [Data layouts and reference results](MODALITIES.md) |
 
 No FlowAD checkout, external logging account or baseline implementation is required.
 
@@ -44,7 +46,7 @@ python main.py train --dataset mvtec_ad --model dit_b --seed 0
 python main.py eval  --dataset mvtec_ad --model dit_b --seed 0
 ```
 
-Choose `mvtec_ad`, `visa`, `mpdd` or `realiad` and train one model per dataset. The default trains on all categories. For a single category, add e.g. `--category bottle` to both commands. The [configuration](configs/odd.yaml) defines the architectures, optimizer schedule and sweep grids.
+Choose `mvtec_ad`, `visa`, `mpdd` or `realiad` and train one model per dataset. The default trains on all categories. For a single category, add e.g. `--category bottle` to both commands. The [configuration](configs/image.yaml) defines the architectures, optimizer schedule and sweep grids.
 
 The example writes to `logs/mvtec_ad/dit_b/seed0/`.
 
@@ -88,28 +90,30 @@ Each sweep reuses the same checkpoint and noise tensor. See [EXPERIMENTS.md](EXP
 ## Table 2
 
 ```bash
-python modalities.py train --dataset smd
-python modalities.py eval --dataset smd
+python main.py train --dataset smd
+python main.py eval --dataset smd
 ```
 
 Choose `hr_stc`, `hr_ubn`, `real3d_ad`, `anomalyshape`, `smd` or `ucr`. Point clouds need a separate preparation step. See [Table 2 instructions](MODALITIES.md) for dependencies, archived settings, paper variants and the SMD result discrepancy.
 
+For commands from earlier releases, replace `python modalities.py` with `python main.py`. Omit `--config` to use the new dataset defaults. You can still pass a custom copy of the previous combined YAML file.
+
 ## Code
 
-| Module | Purpose |
-|---|---|
-| [data](src/data.py) | Dataset splits, labels, masks and image transforms |
-| [backbone](src/backbone.py), [dit](src/dit.py) | Frozen EfficientNet-B4 and class-conditioned DiT |
-| [flow](src/flow.py), [optimal](src/optimal.py) | Flow matching, ODE solvers and empirical velocity |
-| [train](src/train.py), [utils](src/utils.py) | Optimization, distributed execution and checkpoints |
-| [evaluate](src/evaluate.py), [metrics](src/metrics.py) | Reconstruction, metrics, sweeps and throughput |
-| [tokens](src/tokens.py) | DiT and training schedules for the Table 2 experiments |
-| [pose](src/pose.py), [timeseries](src/timeseries.py) | Track and window processing, frame AUROC and VUS-AUROC |
-| [pointmae](src/pointmae.py), [pointcloud](src/pointcloud.py) | Registration, frozen Point-MAE features and point-cloud scoring |
+Start with [flow.py](src/core/flow.py) for the training objective and one-step reconstruction. The [training loop](src/core/train.py) handles optimization, microbatches, EMA and distributed training. The [evaluation loop](src/core/evaluate.py) runs the solver grid and streams predictions to each modality for scoring.
 
-## Citation and terms
+| Modality | Data and preprocessing | Model | Scoring |
+|---|---|---|---|
+| Images | [Image splits](src/datasets/image.py) | [EfficientNet-B4](src/models/efficientnet.py), [DiT](src/models/dit.py) | [Image](src/modalities/image.py) |
+| Video | [Skeleton windows](src/datasets/video.py) | [TokenDiT](src/models/tokens.py) | [Video](src/modalities/video.py) |
+| Point clouds | [Registration and cache](src/datasets/pointcloud.py) | [Point-MAE](src/models/pointmae.py), [TokenDiT](src/models/tokens.py) | [Point cloud](src/modalities/pointcloud.py) |
+| Time series | [Series windows](src/datasets/timeseries.py) | [TokenDiT](src/models/tokens.py) | [Time series](src/modalities/timeseries.py) |
 
-The paper citation is in [CITATION.cff](CITATION.cff). The repository currently retains the peer-review terms in [LICENSE](LICENSE).
+The [modality interface](src/modalities/base.py) separates feature encoding, noise sampling, reconstruction aggregation and metrics. For example, video pools per-draw errors, while point clouds average reconstructions before computing the residual. [Metrics](src/metrics) and [experiment utilities](src/utils) are independent of the training loop. The [empirical velocity model](src/models/optimal.py) implements Figure 2(e).
+
+## Citation and license
+
+The paper citation is in [CITATION.cff](CITATION.cff). ODD is released under the [MIT License](LICENSE). Third-party components retain their own licenses. See the [included notices](licenses).
 
 The implementation builds on [FlowAD](licenses/FlowAD.txt), [DiT](https://github.com/facebookresearch/DiT), [EfficientNet-PyTorch](https://github.com/lukemelas/EfficientNet-PyTorch) and the metric conventions of [ADEval](licenses/ADEval.txt).
 

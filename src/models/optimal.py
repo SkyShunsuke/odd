@@ -20,8 +20,8 @@ class PatchVelocity(nn.Module):
         count = len(dataset) * backbone.resolution**2
         patches = torch.empty(count, 272, device=device)
         start = 0
-        for batch in loader:
-            features = backbone(batch["image"].to(device))
+        for images, _ in loader:
+            features = backbone(images.to(device))
             flat = features.permute(0, 2, 3, 1).reshape(-1, 272)
             patches[start : start + len(flat)] = flat
             start += len(flat)

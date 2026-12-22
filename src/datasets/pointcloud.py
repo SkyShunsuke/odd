@@ -1,18 +1,14 @@
-"""Point-MAE feature caches and object-level and point-level anomaly detection."""
+"""Point-MAE feature caches and registration."""
 
 import json
-from collections import defaultdict
 from pathlib import Path
 
 import numpy as np
 import torch
 from scipy.spatial import cKDTree
-from sklearn.metrics import roc_auc_score
-from torch.nn import functional as F
 from torch.utils.data import TensorDataset
 
-from .flow import reconstruct
-from .pointmae import PointTransformer, fps, knn_indices
+from ..models.pointmae import PointTransformer, fps, knn_indices
 
 
 def records(cfg, split):
@@ -209,54 +205,3 @@ def train_data(cache, cfg):
         raise ValueError("Expected only normal point clouds in the training split")
     tokens, centers = zip(*(load(cache, r) for r in train))
     return TensorDataset((torch.stack(tokens) - mean) / std, torch.stack(centers))
-
-
-def point_scores(model, x, centers, nearest, options, gen, steps, tau):
-    """Average reconstructions before projecting residual norms to original points."""
-    prediction = 0
-    for _ in range(options["draws"]):
-        noise = torch.randn(x.shape, generator=gen, device=x.device)
-        prediction = prediction + reconstruct(model, x, centers, noise, tau, steps)
-    error = (prediction / options["draws"] - x).norm(dim=-1)
-    kernel = options["smoothing"]
-    return F.avg_pool1d(
-        error[:, None, nearest], kernel, stride=1, padding=kernel // 2
-    ).flatten()
-
-
-@torch.inference_mode()
-def evaluate(model, cache, cfg, device, steps, tau):
-    options = cfg["eval"]
-    gen = torch.Generator(device=device).manual_seed(options["seed"] + steps)
-    mean, std = stats(cache, device)
-    classes = defaultdict(list)
-    for record in records(cfg, "test"):
-        classes[record["clsname"]].append(record)
-    rows = []
-    for name, clouds in classes.items():
-        labels, objects, masks, scores = [], [], [], []
-        for record in clouds:
-            tokens, centers, nearest, mask = load(cache, record, test=True)
-            x = (tokens.to(device) - mean) / std
-            points = point_scores(
-                model,
-                x[None],
-                centers[None].to(device),
-                nearest.to(device),
-                options,
-                gen,
-                steps,
-                tau,
-            )
-            labels.append(record["label"])
-            objects.append(points.max().item())
-            masks.append(mask)
-            scores.append(points.cpu().numpy())
-        obj = roc_auc_score(labels, objects)
-        pixel = roc_auc_score(np.concatenate(masks), np.concatenate(scores))
-        rows.append(
-            dict(
-                entity=name, object_auroc=obj, point_auroc=pixel, mad=(obj + pixel) / 2
-            )
-        )
-    return rows

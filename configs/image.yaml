@@ -20,6 +20,10 @@ train_overrides:
   flowad_b16_logistic: {batch_size: 8}
   flowad_g16_logistic: {batch_size: 8}
 train:
+  schedule: cosine
+  epoch_seeded: true
+  seed: 0
+  precision: tf32
   epochs: 300
   batch_size: 64       # global, independent of the number of GPUs
   micro_batch: 8       # maximum images per forward pass on each GPU

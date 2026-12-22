@@ -1,0 +1,29 @@
+# Archived settings. Dataset and paper overrides are applied in that order.
+model: {width: 96, depth: 8, heads: 3, length: 100}
+train:
+  schedule: cosine
+  lr_start: 1.0e-06
+  lr_peak: 5.0e-05
+  lr_end: 1.0e-06
+  warmup_epochs: 5
+  clip_grad: 1.0
+  batch_size: 128
+  epochs: 100
+  seed: 0
+  precision: tf32
+eval: {noise_seed: 0, batch_size: 512, smooth: 50, zero_prefix: 50, buffer: 50}
+datasets:
+  smd:
+    root: smd
+    model: {channels: 38, classes: 28}
+    stride: 10
+    eval: {tau: 0.2}
+  ucr:
+    root: ucr_anomaly/AnomalyArchive
+    model: {channels: 1}
+    stride: auto
+    train: {min_updates: 2000}
+    paper:
+      stride: 10
+      train: {min_updates: 0, warmup_epochs: 20, cap_batch: true}
+    eval: {tau: 0.1}

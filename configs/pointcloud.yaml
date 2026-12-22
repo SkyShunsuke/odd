@@ -1,0 +1,31 @@
+# Archived settings. Dataset and paper overrides are applied in that order.
+model: {width: 512, depth: 12, heads: 8, channels: 384}
+train:
+  schedule: step
+  lr: 0.0003
+  weight_decay: 0.0001
+  step_size: 800
+  gamma: 0.1
+  clip_grad: 0.1
+  batch_size: 1
+  epochs: 1000
+  ema: 0.999
+  seed: 42
+  precision: fp32
+  optimizer: adamw
+flow: {schedule: logistic, mu: 0.0, sigma: 1.0}
+eval: {batch_size: 1, noise_seed: 42, draws: 8, smoothing: 511}
+datasets:
+  real3d_ad:
+    root: real3d_ad
+    split: real3d
+    groups: 4096
+    downsample: 150000
+    eval: {tau: 0.4}
+  anomalyshape:
+    root: Anomaly-ShapeNet-v2/dataset/pcd
+    split: shapenet
+    groups: 1024
+    registration_trials: 4
+    eval: {tau: 0.8, epoch: 200}
+    cache: shapenet_regbest

@@ -1,0 +1,26 @@
+# Archived settings. Dataset and paper overrides are applied in that order.
+model: {width: 256, depth: 6, heads: 8, channels: 2, length: 119}
+train:
+  schedule: exponential
+  lr: 0.001
+  gamma: 0.99
+  epochs: 100
+  batch_size: 1024
+  seed: 999
+  precision: bf16
+eval: {batch_size: 4096, noise_seed: 42, draws: 3}
+datasets:
+  hr_stc:
+    root: hrsht_pose/HR-ShanghaiTech
+    resolution: [856, 480]
+    stride: 6
+    train: {lr: 0.0001, epochs: 50, batch_size: 5096, micro_batch: 2548}
+    paper:
+      train: {epochs: 100, batch_size: 1024, micro_batch: 1024, lr: 0.001}
+    eval: {tau: 0.5, shift: 9, sigma: 15, aggregation: mean}
+  hr_ubn:
+    root: ubnormal_pose/UBnormal
+    resolution: [1080, 720]
+    stride: 1
+    hr_masks: hr_bool_masks/testing/test_frame_mask
+    eval: {tau: 0.3, shift: 18, sigma: 30, aggregation: best}

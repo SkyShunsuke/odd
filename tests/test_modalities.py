@@ -12,9 +12,11 @@ import numpy as np
 import torch
 import yaml
 
-import modalities
-from src import pointcloud, timeseries
-from src.pointmae import PointTransformer
+import main
+from src.datasets import pointcloud, timeseries
+from src.metrics.timeseries import vus_roc
+from src.modalities.timeseries import TimeSeries
+from src.models.pointmae import PointTransformer
 
 
 def setUpModule():
@@ -24,15 +26,13 @@ def setUpModule():
 
 class Protocols(unittest.TestCase):
     def test_jobs(self):
-        self.assertEqual(len(modalities.jobs("ucr", None)), 250)
-        self.assertEqual(len(modalities.jobs("smd", None)[0][1]), 28)
+        self.assertEqual(len(TimeSeries.jobs("ucr", None)), 250)
+        self.assertEqual(len(TimeSeries.jobs("smd", None)[0][1]), 28)
         with self.assertRaises(ValueError):
-            modalities.jobs("ucr", ["001", "001"])
+            TimeSeries.jobs("ucr", ["001", "001"])
         for name, stride, epochs in [("hr_stc", 6, 100), ("ucr", 10, 100)]:
-            _, cfg = modalities.configuration(
-                modalities.parse_args(
-                    ["train", "--dataset", name, "--protocol", "paper"]
-                )
+            _, cfg = main.parse_args(
+                ["train", "--dataset", name, "--protocol", "paper"]
             )
             self.assertEqual(cfg["stride"], stride)
             self.assertEqual(cfg["train"]["epochs"], epochs)
@@ -42,9 +42,7 @@ class Protocols(unittest.TestCase):
         labels = (rng.random(99) > 0.9).astype(int)
         scores = rng.integers(0, 20, 99).astype(float)
         # Reference VUS implementation with ties and overlapping buffers.
-        self.assertAlmostEqual(
-            timeseries.vus_roc(labels, scores), 0.956155652793489, places=12
-        )
+        self.assertAlmostEqual(vus_roc(labels, scores), 0.956155652793489, places=12)
 
     def test_cloud_splits(self):
         for split, ntrain, ntest, classes in [
@@ -64,10 +62,14 @@ class Protocols(unittest.TestCase):
     def test_registration_selection(self):
         points = np.array([[0.0, 0, 0], [1, 0, 0], [0, 2, 0]])
         centered = points - points.mean(0)
-        with patch("src.pointcloud.register", return_value=points + 10) as register:
+        with patch(
+            "src.datasets.pointcloud.register", return_value=points + 10
+        ) as register:
             np.testing.assert_allclose(pointcloud.align(points, points, 4), centered)
             self.assertEqual(register.call_count, 4)
-        with patch("src.pointcloud.register", return_value=centered) as register:
+        with patch(
+            "src.datasets.pointcloud.register", return_value=centered
+        ) as register:
             np.testing.assert_allclose(
                 pointcloud.align(2 * points, points, 4), centered
             )
@@ -86,7 +88,10 @@ class Runs(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
-        self.config = yaml.safe_load(Path("configs/modalities.yaml").read_text())
+        self.config = {
+            k: yaml.safe_load(Path(f"configs/{k}.yaml").read_text())
+            for k in ("pointcloud", "timeseries", "video")
+        }
         self.rng = np.random.default_rng(42)
 
     def run_case(self, kind, name, entities=None, prepare=False):
@@ -94,15 +99,15 @@ class Runs(unittest.TestCase):
         dataset = section["datasets"][name]
         dataset.setdefault("model", {}).update(width=16, heads=2, depth=1)
         dataset.setdefault("train", {}).update(
-            batch=4, micro=2, epochs=1, warmup_epochs=0, min_updates=0
+            batch_size=4, micro_batch=2, epochs=1, warmup_epochs=0, min_updates=0
         )
-        dataset["eval"].update(batch=16)
-        if kind == "cloud":
-            dataset["train"].update(batch=1)
+        dataset["eval"].update(batch_size=16)
+        if kind == "pointcloud":
+            dataset["train"].update(batch_size=1)
             dataset["eval"].update(smoothing=3)
             dataset.update(split_dir=str(self.root), groups=4, neighbors=3)
         config = self.root / "config.yaml"
-        config.write_text(yaml.safe_dump(self.config))
+        config.write_text(yaml.safe_dump(section))
         args = [
             "--config",
             str(config),
@@ -114,27 +119,29 @@ class Runs(unittest.TestCase):
             str(self.root),
             "--output",
             str(self.root / "logs"),
-            "--cache",
-            str(self.root / "cache"),
             "--seed",
             "0",
         ]
+        if kind == "pointcloud":
+            args += ["--cache", str(self.root / "cache" / name)]
         if entities:
             args += ["--entities", *entities]
         if prepare:
-            modalities.main(["prepare", *args])
-        modalities.main(["train", *args])
-        modalities.main(["eval", *args, "--steps", "1", "2"])
+            main.main(["prepare", *args])
+        main.main(["train", *args])
+        main.main(["eval", *args, "--steps", "1", "2"])
         folder = self.root / "logs" / name / "archive/seed0"
         tag = "eval_final_subset" if entities else "eval_final"
         with (folder / tag / "summary.csv").open() as file:
             rows = list(csv.DictReader(file))
         self.assertEqual([int(r["steps"]) for r in rows], [1, 2])
-        metric = dict(series="vus_roc", pose="frame_auroc", cloud="object_auroc")[kind]
+        metric = dict(
+            timeseries="vus_roc", video="frame_auroc", pointcloud="object_auroc"
+        )[kind]
         for row in rows:
             self.assertTrue(0 <= float(row[metric]) <= 1)
-        if kind != "cloud" or prepare:
-            modalities.main(["fps", *args, "--warmup", "0", "--iterations", "1"])
+        if kind != "pointcloud" or prepare:
+            main.main(["fps", *args, "--warmup", "0", "--iterations", "1"])
 
     def test_ucr(self):
         root = self.root / "ucr_anomaly/AnomalyArchive"
@@ -144,7 +151,7 @@ class Runs(unittest.TestCase):
                 root / f"{name}_UCR_Anomaly_example_300_360_379.txt",
                 self.rng.normal(size=621),
             )
-        self.run_case("series", "ucr", ["001", "002"])
+        self.run_case("timeseries", "ucr", ["001", "002"])
         values, labels, _ = timeseries.load_series(root, "001", False)
         self.assertEqual(values[0].item(), -1)
         self.assertEqual(np.flatnonzero(labels).tolist(), list(range(61, 80)))
@@ -158,10 +165,10 @@ class Runs(unittest.TestCase):
                 values = np.zeros(303)
                 values[80:123] = 1
             np.savetxt(root / "machine-1-1.txt", values, delimiter=",")
-        self.run_case("series", "smd", ["machine-1-1"])
+        self.run_case("timeseries", "smd", ["machine-1-1"])
 
     def test_pose(self):
-        for name, cfg in self.config["pose"]["datasets"].items():
+        for name, cfg in self.config["video"]["datasets"].items():
             root = self.root / cfg["root"]
             for split in ["training", "testing"]:
                 folder = root / split / "trajectories/01_001"
@@ -175,7 +182,7 @@ class Runs(unittest.TestCase):
                 folder = root / cfg["hr_masks"]
                 folder.mkdir(parents=True)
                 np.save(folder / "01_001.npy", np.arange(50) != 3)
-            self.run_case("pose", name)
+            self.run_case("video", name)
 
     def cloud_files(self, split):
         for phase in ("train", "test"):
@@ -195,16 +202,16 @@ class Runs(unittest.TestCase):
             yield from rows
 
     def test_cached_clouds(self):
-        folder = self.root / "cache/feat"
-        folder.mkdir(parents=True)
-        np.savez(
-            folder.parent / "norm_stats.npz",
-            mean=np.zeros(384, np.float32),
-            std=np.ones(384, np.float32),
-        )
         for name in ["real3d_ad", "anomalyshape"]:
+            folder = self.root / "cache" / name / "feat"
+            folder.mkdir(parents=True)
+            np.savez(
+                folder.parent / "norm_stats.npz",
+                mean=np.zeros(384, np.float32),
+                std=np.ones(384, np.float32),
+            )
             for record in self.cloud_files(
-                self.config["cloud"]["datasets"][name]["split"]
+                self.config["pointcloud"]["datasets"][name]["split"]
             ):
                 np.savez(
                     folder / f"{pointcloud.key(record)}.npz",
@@ -213,7 +220,7 @@ class Runs(unittest.TestCase):
                     nn_map=np.arange(20) % 4,
                     mask=(np.arange(20) > 10) * record["label"],
                 )
-            self.run_case("cloud", name)
+            self.run_case("pointcloud", name)
 
     @unittest.skipUnless(
         importlib.util.find_spec("open3d"), "optional Open3D dependency"
@@ -237,4 +244,4 @@ class Runs(unittest.TestCase):
             else:
                 cloud = o3d.geometry.PointCloud(o3d.utility.Vector3dVector(points))
                 o3d.io.write_point_cloud(str(path), cloud)
-        self.run_case("cloud", "real3d_ad", prepare=True)
+        self.run_case("pointcloud", "real3d_ad", prepare=True)

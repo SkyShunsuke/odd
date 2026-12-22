@@ -291,6 +291,7 @@ class ImageDataset(Dataset):
         if category and category not in CLASSES[name]:
             raise ValueError(f"Unknown category {category} for {name}")
         self.classes = [category] if category else CLASSES[name]
+        self.training = split == "train"
         self.pixel_metrics = (
             split == "test" and not image_only and name not in IMAGE_ONLY
         )
@@ -330,8 +331,11 @@ class ImageDataset(Dataset):
         with Image.open(sample.image) as image:
             image = image.convert("RGB").resize((SIZE, SIZE), Image.Resampling.BILINEAR)
             pixels = torch.from_numpy(np.array(image)).permute(2, 0, 1).float() / 255
+        normalized = (pixels - MEAN) / STD
+        if self.training:
+            return normalized, sample.category
         item = {
-            "image": (pixels - MEAN) / STD,
+            "image": normalized,
             "class": sample.category,
             "anomaly": sample.anomaly,
             "index": index,

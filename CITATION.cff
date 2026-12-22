@@ -1,6 +1,7 @@
 cff-version: 1.2.0
 message: "Please cite the paper when using ODD in research."
 title: "ODD — One-step Diffusion anomaly Detector"
+license: MIT
 authors:
   - name: "ODD authors"
 preferred-citation:

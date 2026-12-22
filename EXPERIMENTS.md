@@ -79,7 +79,7 @@ The empirical experiment pools every normal training patch and computes Eq. 4 in
 
 ## Additional data layouts
 
-Paths are relative to `--data-dir`. Preserve the class names in [src/data.py](src/data.py).
+Paths are relative to `--data-dir`. Preserve the class names in [src/datasets/image.py](src/datasets/image.py).
 
 | Dataset | Layout |
 |---|---|

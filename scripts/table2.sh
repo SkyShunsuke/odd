@@ -6,8 +6,8 @@ read -r -a datasets <<< "${DATASETS:-hr_stc hr_ubn real3d_ad anomalyshape smd uc
 for dataset in "${datasets[@]}"; do
     options=(--dataset "$dataset" "$@")
     if [[ $dataset == real3d_ad || $dataset == anomalyshape ]]; then
-        python modalities.py prepare "${options[@]}"
+        python main.py prepare "${options[@]}"
     fi
-    python modalities.py train "${options[@]}"
-    python modalities.py eval "${options[@]}"
+    python main.py train "${options[@]}"
+    python main.py eval "${options[@]}"
 done

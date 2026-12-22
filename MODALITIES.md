@@ -1,17 +1,17 @@
 # Video, point clouds and time series
 
-[Table 2](#reference-results) uses one Euler step. The [configuration](configs/modalities.yaml) sets the noise fraction τ, training recipe and evaluation parameters per dataset. Run from the repository root after [setup](README.md#setup). All commands use one device. Place datasets under `data/` or supply the parent directory with `--data-dir`.
+[Table 2](#reference-results) uses one Euler step. The [video](configs/video.yaml), [point-cloud](configs/pointcloud.yaml) and [time-series](configs/timeseries.yaml) configurations set the noise fraction τ, training recipe and evaluation parameters per dataset. Run from the repository root after [setup](README.md#setup). All commands use one device. Place datasets under `data/` or supply the parent directory with `--data-dir`.
 
 ```bash
 # Run one experiment
-python modalities.py train --dataset hr_stc
-python modalities.py eval --dataset hr_stc
+python main.py train --dataset hr_stc
+python main.py eval --dataset hr_stc
 
 # Run a subset, or omit DATASETS to run all six, including point-cloud preparation
 DATASETS="hr_stc hr_ubn smd ucr" bash scripts/table2.sh
 ```
 
-The default `--protocol archive` follows the saved experiment configurations. Use `--protocol paper` for the HR-STC and UCR training settings from Tables 6 and 8. Pass the same protocol, output directory and training seed to train and eval. Both protocols use the archived inference settings. For a smaller GPU, lower the training `micro` and evaluation `batch` values in a copy of the YAML and pass it with `--config`.
+The default `--protocol archive` follows the saved experiment configurations. Use `--protocol paper` for the HR-STC and UCR training settings from Tables 6 and 8. Pass the same protocol, output directory and training seed to train and eval. Both protocols use the archived inference settings. For a smaller GPU, lower the training `micro_batch` and evaluation `batch_size` values in a copy of the YAML file and pass it with `--config`.
 
 ## Reference results
 
@@ -53,9 +53,9 @@ Install Open3D for raw preparation. Use the Point-MAE `modelnet_8k.pth` weights 
 
 ```bash
 python -m pip install open3d==0.19.0
-python modalities.py prepare --dataset real3d_ad
-python modalities.py train   --dataset real3d_ad
-python modalities.py eval    --dataset real3d_ad
+python main.py prepare --dataset real3d_ad
+python main.py train   --dataset real3d_ad
+python main.py eval    --dataset real3d_ad
 ```
 
 Repeat with `anomalyshape`. The [split manifests](configs/splits) contain one JSON object per line. Preserve case in the listed relative paths. Normal clouds use PCD files. For defective test objects, the ground truth text file provides x, y, z and the point label in the same row.
@@ -77,10 +77,10 @@ Train the 12-block TokenDiT with logit-normal flow times and EMA decay 0.999 for
 - UCR uses `ucr_anomaly/AnomalyArchive/<id>_UCR_Anomaly_<name>_<train_end>_<start>_<stop>.txt`. Keep the three-digit IDs. The loader fits min-max scaling on the training prefix and follows the archived AnomalyFilter offsets. Testing starts at index `train_end + 1`. Labels cover `[start − train_end, stop − train_end)` before prepending a zero to the series and labels. Equal endpoints denote one anomalous sample.
 
 ```bash
-python modalities.py train --dataset smd
-python modalities.py eval --dataset smd --steps 1 2 4 8 --tau 0.1 0.2
-python modalities.py train --dataset ucr --entities 001 002
-python modalities.py eval --dataset ucr --entities 001 002
+python main.py train --dataset smd
+python main.py eval --dataset smd --steps 1 2 4 8 --tau 0.1 0.2
+python main.py train --dataset ucr --entities 001 002
+python main.py eval --dataset ucr --entities 001 002
 ```
 
 Omit `--entities` for the full benchmark. UCR trains 250 independent models, so separate devices can train disjoint sets of IDs. Evaluate all IDs together for the reported mean. SMD conditions one shared model on machine ID.
@@ -91,12 +91,12 @@ Testing uses non-overlapping windows, a shared noise draw and squared errors sum
 
 ## Outputs and step sweeps
 
-Runs live under `logs/<dataset>/<protocol>/seed<N>/`, with one subdirectory per UCR model. Training saves `train.yaml`, `train.csv` and inference weights in `final.pth`. Pose runs also save `scaler.npz`. Use `--save-every N` for additional snapshots and `--epoch N` to evaluate one. Evaluation writes a CSV per (τ, K) and `summary.csv` under `eval_final/` or `eval_epoch<N>/`. Subset evaluations append `_subset`. Metrics are fractions. Use a distinct `--output` to preserve separate sweeps.
+Runs live under `logs/<dataset>/<protocol>/seed<N>/`, with one subdirectory per UCR model. Training saves `train.yaml`, `train.csv` and inference weights in `final.pth`. Pose runs also save `scaler.npz`. Use `--save-every N` for additional inference snapshots and `--epoch N` to evaluate one. For resumable training set `train.save_every` in the YAML file and pass `--resume PATH/TO/latest.pth` to train. For UCR specify one entity when resuming. Keep the pose scaler beside its checkpoint. Evaluation writes a CSV per (τ, K) and `summary.csv` under `eval_final/` or `eval_epoch<N>/`. Subset evaluations append `_subset`. The resolved arguments and settings are saved in `eval.yaml` or `fps.yaml` alongside the results. Metrics are fractions. Use a distinct `--output` to preserve separate sweeps.
 
 ```bash
-python modalities.py eval --dataset hr_stc --steps 1 2 4 8 20 40 80 200
-python modalities.py eval --dataset anomalyshape --steps 1 2 4 8 20 40 80 100 200 --tau 0.7 0.8
-python modalities.py fps --dataset ucr --entities 001 --warmup 10 --iterations 200
+python main.py eval --dataset hr_stc --steps 1 2 4 8 20 40 80 200
+python main.py eval --dataset anomalyshape --steps 1 2 4 8 20 40 80 100 200 --tau 0.7 0.8
+python main.py fps --dataset ucr --entities 001 --warmup 10 --iterations 200
 ```
 
 [Archived step results](results/modality_steps.csv) preserve the original exports for all six datasets. HR-STC switches from mean at K = 1 to minimum at larger K. Cloud exports selected noise by the sum of object and point AUROC. At K = 1 these exports give 83.70% and 89.49% object AUROC. Use the separate object-score records above for Table 2. The evaluator reports both pose aggregations and every requested noise level without choosing the highest score.

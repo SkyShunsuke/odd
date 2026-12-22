@@ -14,13 +14,13 @@ from PIL import Image
 from sklearn.metrics import average_precision_score
 
 import main
-from src.backbone import EfficientNetB4
-from src.data import ImageDataset
-from src.dit import DiT, load_weights
-from src.flow import NFE, flow_loss, reconstruct
-from src.metrics import image_scores, pixel_ap, pixel_metrics
-from src.optimal import PatchVelocity
-from src.train import learning_rate
+from src.core.flow import NFE, flow_loss, reconstruct
+from src.core.train import learning_rate
+from src.datasets.image import CLASSES, ImageDataset
+from src.metrics.image import image_scores, pixel_ap, pixel_metrics
+from src.models.dit import DiT, load_weights
+from src.models.efficientnet import EfficientNetB4
+from src.models.optimal import PatchVelocity
 
 
 def setUpModule():
@@ -82,7 +82,7 @@ class Equations(unittest.TestCase):
         self.assertGreater(model.output.weight.grad.abs().sum(), 0)
 
     def test_schedule(self):
-        config = yaml.safe_load(Path("configs/odd.yaml").read_text())["train"]
+        config = yaml.safe_load(Path("configs/image.yaml").read_text())["train"]
         self.assertAlmostEqual(learning_rate(0, 1, config), 1e-6)
         self.assertAlmostEqual(learning_rate(40, 1, config), 5e-5)
         self.assertAlmostEqual(learning_rate(300, 1, config), 5e-6)
@@ -123,7 +123,7 @@ class DataAndPipeline(unittest.TestCase):
     def test_metadata(self):
         root = self.root / "realiad_meta/realiad_jsons"
         root.mkdir(parents=True)
-        for name in main.CLASSES["realiad"]:
+        for name in CLASSES["realiad"]:
             records = [
                 {"image_path": "n.jpg", "anomaly_class": "OK", "mask_path": None},
                 {"image_path": "a.jpg", "anomaly_class": "NG", "mask_path": "a.png"},
@@ -192,25 +192,22 @@ class DataAndPipeline(unittest.TestCase):
         config["train"].update(
             epochs=2, batch_size=2, micro_batch=1, warmup_epochs=1, save_every=1
         )
-        config["models"]["dit_b"] = dict(
-            depth=1, width=32, heads=2, resolution=8, patch=2
-        )
+        config["model"] = dict(depth=1, width=32, heads=2, resolution=8, patch=2)
         args.save_maps = True
-        device = torch.device("cpu")
         backbone = EfficientNetB4(resolution=8, pretrained=False)
-        with patch.object(main, "EfficientNetB4", return_value=backbone):
-            main.run(args, config, device)
+        with patch("src.modalities.image.EfficientNetB4", return_value=backbone):
+            main.run(args, config)
             self.assertTrue((args.run / "final.pth").exists())
             args.resume = args.run / "latest.pth"
             config["train"]["epochs"] = 3
-            main.run(args, config, device)
+            main.run(args, config)
             self.assertEqual(
                 torch.load(args.run / "final.pth", weights_only=True)["epoch"], 3
             )
             args.resume = None
             args.task = "eval"
             args.steps = [1, 2]
-            main.run(args, config, device)
+            main.run(args, config)
             result = args.run / "custom_full_noise0"
             with (result / "summary.csv").open() as file:
                 rows = list(csv.DictReader(file))
