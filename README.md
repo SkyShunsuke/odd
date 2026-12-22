@@ -1,5 +1,5 @@
 <h1 align="center">
-    Diffusion Models are Secretly One-step Anomaly Detectors
+    Diffusion Models are Secretly One-step <br>Anomaly Detectors
 </h1>
 
 <p align="center">
