@@ -1,4 +1,26 @@
-# Diffusion Models are Secretly One-step Anomaly Detectors
+<h1 align="center">
+  ODD: Diffusion Models are Secretly One-step Anomaly Detectors
+</h1>
+
+<p align="center">
+  <strong>ICLR 2027</strong> ·
+  <a href="https://openreview.net/forum?id=KA5Msh8ETw">OpenReview</a>
+</p>
+
+<p align="center">
+  <strong>
+    Shunsuke Sakai, Shumpei Takezaki, Chunzhi Gu<sup>†</sup>, Xiangteng He<sup>†</sup>, Mizuki Kojima,<br>
+    Wenmin Li, Hirokatsu Kataoka, Chao Zhang, Leonid Sigal, Tatsuhito Hasegawa
+  </strong><br>
+  <sup>†</sup> Corresponding authors
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/arXiv-b31b1b?logo=arxiv" alt="arXiv">
+  <a href="./LICENSE">
+    <img src="https://img.shields.io/badge/License-MIT-yellow" alt="MIT License">
+  </a>
+</p>
 
 **ODD** trains a diffusion transformer on normal samples. At test time it adds noise, reconstructs the input with **one Euler step**, and scores the reconstruction error.
 
