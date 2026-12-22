@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+message: "Please cite the paper when using ODD in research."
+title: "ODD — One-step Diffusion anomaly Detector"
+authors:
+  - name: "ODD authors"
+preferred-citation:
+  type: conference-paper
+  title: "Diffusion Models are Secretly One-step Anomaly Detectors"
+  conference:
+    name: International Conference on Learning Representations
+  year: 2027
+  authors:
+    - {given-names: Shunsuke, family-names: Sakai}
+    - {given-names: Shumpei, family-names: Takezaki}
+    - {given-names: Chunzhi, family-names: Gu}
+    - {given-names: Xiangteng, family-names: He}
+    - {given-names: Mizuki, family-names: Kojima}
+    - {given-names: Wenmin, family-names: Li}
+    - {given-names: Hirokatsu, family-names: Kataoka}
+    - {given-names: Chao, family-names: Zhang}
+    - {given-names: Leonid, family-names: Sigal}
+    - {given-names: Tatsuhito, family-names: Hasegawa}

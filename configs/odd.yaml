@@ -1,0 +1,44 @@
+# Table 5 and Eq. 2. Each preset gets its own output directory.
+models:
+  dit_b: {depth: 8, width: 1024, heads: 16, patch: 2, resolution: 32}
+  dit_g: {depth: 16, width: 2048, heads: 16, patch: 2, resolution: 32}
+  flowad_b: {depth: 12, width: 768, heads: 12, patch: 2, resolution: 32}
+  flowad_g: {depth: 16, width: 2048, heads: 16, patch: 2, resolution: 32}
+  flowad_g16: {depth: 16, width: 2048, heads: 16, patch: 1, resolution: 16}
+  flowad_b16_logistic: {depth: 12, width: 768, heads: 12, patch: 1, resolution: 16}
+  flowad_g16_logistic: {depth: 16, width: 2048, heads: 16, patch: 1, resolution: 16}
+  optimal: {resolution: 32}  # Eq. 4, evaluation only
+flow:
+  dit_b: {schedule: uniform}
+  dit_g: {schedule: uniform}
+  flowad_b: {schedule: logistic, mu: -2.1972246, sigma: 0.35}
+  flowad_g: {schedule: logistic, mu: -2.1972246, sigma: 0.35}
+  flowad_g16: {schedule: uniform}
+  flowad_b16_logistic: {schedule: logistic, mu: -2.1972246, sigma: 0.35}
+  flowad_g16_logistic: {schedule: logistic, mu: -2.1972246, sigma: 0.35}
+train_overrides:
+  flowad_b16_logistic: {batch_size: 8}
+  flowad_g16_logistic: {batch_size: 8}
+train:
+  epochs: 300
+  batch_size: 64       # global, independent of the number of GPUs
+  micro_batch: 8       # maximum images per forward pass on each GPU
+  warmup_epochs: 40
+  lr_start: 1.0e-6
+  lr_peak: 5.0e-5
+  lr_end: 5.0e-6
+  clip_grad: 1.0
+  save_every: 25
+  eval_every: 0        # optional monitoring, no checkpoint selection on test data
+eval:
+  batch_size: 8
+  noise_seed: 0
+  sweeps:
+    odd: {steps: [1], tau: [0.9], solvers: [euler]}
+    steps: {steps: [1, 2, 4, 8, 20, 40, 80, 200], tau: [0.9], solvers: [euler]}
+    solvers: {steps: [1, 2, 4, 8, 20], tau: [0.9], solvers: [euler, heun, rk4]}
+    noise: {steps: [1], tau: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9], solvers: [euler]}
+    landscape:
+      steps: [1, 2, 4, 8, 20, 40, 80, 100, 200]
+      tau: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]
+      solvers: [euler]

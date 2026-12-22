@@ -8,3 +8,8 @@ vis/
 pretrained/
 *.pth
 *.ckpt
+.venv/
+.ruff_cache/
+.pytest_cache/
+*.pt
+dist/
