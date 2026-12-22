@@ -9,10 +9,9 @@
 
 <p align="center">
   <strong>
-    Shunsuke Sakai, Shumpei Takezaki, Chunzhi Gu<sup>†</sup>, Xiangteng He<sup>†</sup>, Mizuki Kojima,<br>
+    Shunsuke Sakai, Shumpei Takezaki, Chunzhi Gu, Xiangteng He, Mizuki Kojima,<br>
     Wenmin Li, Hirokatsu Kataoka, Chao Zhang, Leonid Sigal, Tatsuhito Hasegawa
-  </strong><br>
-  <sup>†</sup> Corresponding authors
+  </strong>
 </p>
 
 <p align="center">
