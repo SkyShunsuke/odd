@@ -2,8 +2,12 @@
 
 [Table 2](#reference-results) uses one Euler step. The [video](configs/video.yaml), [point-cloud](configs/pointcloud.yaml) and [time-series](configs/timeseries.yaml) configurations set the noise fraction τ, training recipe and evaluation parameters per dataset. Run from the repository root after [setup](README.md#setup). All commands use one device. Place datasets under `data/` or supply the parent directory with `--data-dir`.
 
+Follow the [dataset guide](DATASETS.md) to install individual datasets or all of Table 2. The installer can also use preprocessed tracks or point clouds from local archives.
+
 ```bash
-# Run one experiment
+# Install the pose tracks and run one experiment
+python -m pip install 'gdown>=6.1'
+bash scripts/download_datasets.sh hr_stc
 python main.py train --dataset hr_stc
 python main.py eval --dataset hr_stc
 
@@ -53,6 +57,7 @@ Install Open3D for raw preparation. Use the Point-MAE `modelnet_8k.pth` weights 
 
 ```bash
 python -m pip install open3d==0.19.0
+bash scripts/download_datasets.sh real3d_ad pointmae
 python main.py prepare --dataset real3d_ad
 python main.py train   --dataset real3d_ad
 python main.py eval    --dataset real3d_ad

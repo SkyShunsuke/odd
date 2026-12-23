@@ -27,6 +27,8 @@
 
 All four modalities use [main.py](main.py). The dataset selects the input pipeline, configuration and scoring rules. Training, reconstruction and evaluation share the same [core](src/core).
 
+For a hands-on example, open [Train DiT-S on VAE latents](notebooks/ODD_DiT_S_VAE.ipynb). It trains a randomly initialized detector, sweeps the number of Euler steps, and plots decoded reconstructions, latent grids and anomaly maps.
+
 | Experiments | Configuration | Guide |
 |---|---|---|
 | Table 1, image sweeps and empirical patch velocity | [Image](configs/image.yaml) | [Image experiments](EXPERIMENTS.md) |
@@ -36,20 +38,46 @@ No FlowAD checkout, external logging account or baseline implementation is requi
 
 ## Setup
 
-Run from the repository root with Python 3.10–3.12. Use a CUDA-enabled PyTorch build for the full experiments. The offline tests use generated samples and random weights.
+Use Python 3.10–3.12. Choose one setup guide for [pip](ENVIRONMENT.md#pip), [uv](ENVIRONMENT.md#uv) or [Conda](ENVIRONMENT.md#conda). All three use the same [pinned dependencies](requirements.txt). For GPU experiments, [choose a CUDA build](ENVIRONMENT.md#choose-a-pytorch-build) before installing.
+
+After activating the environment, run these offline checks from the repository root.
 
 ```bash
-python -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements.txt
+python main.py --help
 python -m unittest discover -s tests -v
 ```
 
-The first image experiment downloads [EfficientNet-B4 weights](https://github.com/lukemelas/EfficientNet-PyTorch/releases/download/1.0/efficientnet-b4-6ed6700e.pth) to the PyTorch cache. For offline runs, pass `--backbone-weights /path/to/efficientnet-b4-6ed6700e.pth` to each command. Datasets and trained ODD checkpoints are separate from this repository.
+The raw point-cloud test is skipped without Open3D. See [optional dataset tools](ENVIRONMENT.md#optional-dataset-tools) for downloads and point-cloud preparation.
 
-## Prepare the images
+The Table 1 image models download [EfficientNet-B4 weights](https://github.com/lukemelas/EfficientNet-PyTorch/releases/download/1.0/efficientnet-b4-6ed6700e.pth) to the PyTorch cache. For offline runs, pass `--backbone-weights /path/to/efficientnet-b4-6ed6700e.pth` to each command. Datasets and trained ODD checkpoints are separate from this repository.
 
-Place the extracted datasets under `data/` or pass their parent directory with `--data-dir`. For MVTec AD, run `bash scripts/download_mvtec.sh` or pass a local archive as the first argument. Use each dataset under its own terms.
+### Image notebook
+
+In the activated environment, run the following commands from the repository root.
+
+```bash
+python -m pip install -r requirements-notebook.txt
+jupyter lab notebooks/ODD_DiT_S_VAE.ipynb
+```
+
+The notebook defaults to the MVTec AD bottle category. CUDA runs train for 100 epochs. CPU runs use a two-epoch check on a small subset. Set `QUICK` to override this choice. The notebook uses a frozen [MAR KL-16 VAE](https://github.com/LTH14/mar) and caches latents on the CPU. The first run downloads missing data and [VAE weights](https://huggingface.co/xwen99/mar-vae-kl16/blob/cc92c6872af17ade1c8d2adb61f435bcbd22ff72/kl16.ckpt) unless disabled. See [experiment details](EXPERIMENTS.md#dit-s-on-vae-latents) for offline paths and evaluation settings.
+
+## Install datasets
+
+From the repository root, choose dataset IDs with the same names used by `main.py`. The installer downloads, extracts and validates the selected datasets under `data/`.
+
+```bash
+bash scripts/download_datasets.sh --list
+bash scripts/download_datasets.sh mvtec_ad visa mpdd
+bash scripts/download_datasets.sh smd ucr --data-dir /path/to/data
+bash scripts/prepare_datasets.sh smd ucr --data-dir /path/to/data --check
+```
+
+Use `table1`, `table2` or `all` for the paper experiments. See the [dataset guide](DATASETS.md) for Real-IAD access, Google Drive and RAR dependencies, offline installation, and point-cloud feature extraction. Pass the same `--data-dir` to training and evaluation.
+
+### Image layouts
+
+If you already have the images, check the paths below. The original `bash scripts/download_mvtec.sh [archive]` command is also supported. Use each dataset under its own terms.
 
 | Dataset | Expected files under `data/` | Normal train | Normal test | Anomalous test |
 |---|---|---:|---:|---:|
@@ -132,9 +160,28 @@ Start with [flow.py](src/core/flow.py) for the training objective and one-step r
 
 The [modality interface](src/modalities/base.py) separates feature encoding, noise sampling, reconstruction aggregation and metrics. For example, video pools per-draw errors, while point clouds average reconstructions before computing the residual. [Metrics](src/metrics) and [experiment utilities](src/utils) are independent of the training loop. The [empirical velocity model](src/models/optimal.py) implements Figure 2(e).
 
-## Citation and license
+## Citation
 
-The paper citation is in [CITATION.cff](CITATION.cff). ODD is released under the [MIT License](LICENSE). Third-party components retain their own licenses. See the [included notices](licenses).
+If you use ODD in your research, please cite our paper.
+
+```bibtex
+@inproceedings{sakai2027odd,
+  title={Diffusion Models are Secretly One-step Anomaly Detectors},
+  author={Shunsuke Sakai and Shumpei Takezaki and Chunzhi Gu and
+          Xiangteng He and Mizuki Kojima and Wenmin Li and
+          Hirokatsu Kataoka and Chao Zhang and Leonid Sigal and
+          Tatsuhito Hasegawa},
+  booktitle={The Fifteenth International Conference on Learning Representations},
+  year={2027},
+  url={https://openreview.net/forum?id=KA5Msh8ETw}
+}
+```
+
+The citation is also available in [CITATION.cff](CITATION.cff).
+
+## License
+
+ODD is released under the [MIT License](LICENSE). Third-party components retain their own licenses. See the [included notices](licenses).
 
 The implementation builds on [FlowAD](licenses/FlowAD.txt), [DiT](https://github.com/facebookresearch/DiT), [EfficientNet-PyTorch](https://github.com/lukemelas/EfficientNet-PyTorch) and the metric conventions of [ADEval](licenses/ADEval.txt).
 

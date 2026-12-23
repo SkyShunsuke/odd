@@ -1,5 +1,7 @@
 # Table 5 and Eq. 2. Each preset gets its own output directory.
 models:
+  # Notebook experiment on frozen KL-16 latents.
+  dit_s_vae: {depth: 12, width: 384, heads: 6, patch: 1, resolution: 16, channels: 16}
   dit_b: {depth: 8, width: 1024, heads: 16, patch: 2, resolution: 32}
   dit_g: {depth: 16, width: 2048, heads: 16, patch: 2, resolution: 32}
   flowad_b: {depth: 12, width: 768, heads: 12, patch: 2, resolution: 32}
@@ -9,6 +11,7 @@ models:
   flowad_g16_logistic: {depth: 16, width: 2048, heads: 16, patch: 1, resolution: 16}
   optimal: {resolution: 32}  # Eq. 4, evaluation only
 flow:
+  dit_s_vae: {schedule: uniform}
   dit_b: {schedule: uniform}
   dit_g: {schedule: uniform}
   flowad_b: {schedule: logistic, mu: -2.1972246, sigma: 0.35}
@@ -17,6 +20,7 @@ flow:
   flowad_b16_logistic: {schedule: logistic, mu: -2.1972246, sigma: 0.35}
   flowad_g16_logistic: {schedule: logistic, mu: -2.1972246, sigma: 0.35}
 train_overrides:
+  dit_s_vae: {epochs: 100, warmup_epochs: 5, batch_size: 16, micro_batch: 4, lr_peak: 0.0001, log_every: 5}
   flowad_b16_logistic: {batch_size: 8}
   flowad_g16_logistic: {batch_size: 8}
 train:

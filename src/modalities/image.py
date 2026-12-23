@@ -7,11 +7,12 @@ from torch.nn import functional as F
 from torch.utils.data import DataLoader
 
 from ..core.flow import NFE
-from ..datasets.image import CLASSES, SIZE, ImageDataset
+from ..datasets.image import CLASSES, MEAN, SIZE, STD, ImageDataset
 from ..metrics.image import pixel_metrics, summarize
 from ..models.dit import DiT
 from ..models.efficientnet import EfficientNetB4
 from ..models.optimal import PatchVelocity
+from ..models.vae import load_vae
 from ..utils.distributed import rank, world_size
 from ..utils.logging import write_csv
 from .base import Batch, Modality
@@ -27,6 +28,13 @@ class Image(Modality):
 
     def build_model(self):
         architecture = self.cfg["model"]
+        if self.args.model == "dit_s_vae":
+            self.backbone = load_vae(
+                self.args.data_dir / "pretrain_ckp", self.args.backbone_weights
+            ).to(self.device)
+            self.mean = MEAN.to(self.device)
+            self.std = STD.to(self.device)
+            return DiT(len(self.classes), **architecture)
         self.backbone = EfficientNetB4(
             architecture["resolution"], self.args.backbone_weights
         ).to(self.device)
@@ -70,6 +78,8 @@ class Image(Modality):
         return dataset
 
     def encode(self, x, condition):
+        if self.args.model == "dit_s_vae":
+            return self.backbone.encode(x * self.std + self.mean), condition
         return self.backbone(x), condition
 
     def batches(self, data):

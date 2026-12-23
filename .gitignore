@@ -10,5 +10,6 @@ pretrained/
 .venv/
 .ruff_cache/
 .pytest_cache/
+.ipynb_checkpoints/
 *.pt
 dist/

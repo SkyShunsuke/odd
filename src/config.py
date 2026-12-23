@@ -155,7 +155,7 @@ def parse_args(argv=None):
     image.add_argument("--category", help="Train or evaluate a single category")
     image.add_argument("--meta-dir", type=Path, help="Real-IAD JSON directory")
     image.add_argument(
-        "--backbone-weights", type=Path, help="Local EfficientNet-B4 weights"
+        "--backbone-weights", type=Path, help="Local EfficientNet-B4 or KL-16 weights"
     )
     image.add_argument("--image-only", action="store_true", help="Skip pixel metrics")
     image.add_argument("--save-maps", action="store_true", help="Save raw pixel errors")

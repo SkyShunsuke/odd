@@ -1,0 +1,5 @@
+-r requirements.txt
+jupyterlab>=4,<5
+ipykernel>=6
+matplotlib>=3.8
+pandas>=2

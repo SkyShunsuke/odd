@@ -14,13 +14,17 @@ from PIL import Image
 from sklearn.metrics import average_precision_score
 
 import main
+from src.core.evaluate import Scorer
 from src.core.flow import NFE, flow_loss, reconstruct
 from src.core.train import learning_rate
 from src.datasets.image import CLASSES, ImageDataset
 from src.metrics.image import image_scores, pixel_ap, pixel_metrics
+from src.modalities.image import Image as ImageTask
+from src.modalities.latent import CachedImage
 from src.models.dit import DiT, load_weights
 from src.models.efficientnet import EfficientNetB4
 from src.models.optimal import PatchVelocity
+from src.models.vae import KL16
 
 
 def setUpModule():
@@ -80,6 +84,19 @@ class Equations(unittest.TestCase):
         torch.testing.assert_close(out, torch.zeros_like(x))
         flow_loss(model, x, torch.arange(2)).backward()
         self.assertGreater(model.output.weight.grad.abs().sum(), 0)
+
+    def test_vae_and_dit_s_shapes(self):
+        _, cfg = main.parse_args(["train", "--model", "dit_s_vae", "--device", "cpu"])
+        # Check the full architecture without allocating weights or downloading them.
+        with torch.device("meta"):
+            vae = KL16()
+            model = DiT(classes=1, **cfg["model"])
+            rgb = torch.empty(1, 3, 256, 256)
+            z = vae.encode(rgb)
+            self.assertEqual(z.shape, (1, 16, 16, 16))
+            velocity = model(z, torch.zeros(1), torch.zeros(1, dtype=torch.long))
+            self.assertEqual(velocity.shape, z.shape)
+            self.assertEqual(vae.decode(z).shape, rgb.shape)
 
     def test_schedule(self):
         config = yaml.safe_load(Path("configs/image.yaml").read_text())["train"]
@@ -157,7 +174,7 @@ class DataAndPipeline(unittest.TestCase):
         self.assertEqual(dataset.samples[1].masks, (root / "Ungood/label/0.png",))
         self.assertTrue(dataset[1]["mask"].all())
 
-    def test_train_resume_and_evaluate(self):
+    def make_bottle(self):
         root = self.root / "mvtec_ad/bottle"
         for i, path in enumerate(
             [
@@ -171,6 +188,52 @@ class DataAndPipeline(unittest.TestCase):
             image = root / path
             image.parent.mkdir(parents=True, exist_ok=True)
             Image.new("L", (16, 12), 50 * i).save(image)
+
+    @torch.no_grad()
+    def test_cached_and_online_latents(self):
+        class Encoder(torch.nn.Module):
+            def encode(self, rgb):
+                pooled = torch.nn.functional.avg_pool2d(rgb.mean(1, keepdim=True), 16)
+                return pooled.repeat(1, 16, 1, 1)
+
+        self.make_bottle()
+        args, cfg = main.parse_args(
+            [
+                "eval",
+                "--model",
+                "dit_s_vae",
+                "--category",
+                "bottle",
+                "--data-dir",
+                str(self.root),
+                "--device",
+                "cpu",
+                "--workers",
+                "0",
+            ]
+        )
+        cfg["model"].update(depth=1, width=32, heads=2)
+        device = torch.device("cpu")
+        online = ImageTask(args, cfg, device, args.run, [])
+        cached = CachedImage(args, cfg, device, args.run, [])
+        encoder = Encoder()
+        with patch("src.modalities.image.load_vae", return_value=encoder):
+            model = online.build_model().eval()
+        detector = cached.build_model().eval()
+        detector.load_state_dict(model.state_dict())
+        train_z = cached.cache(encoder, "train", 2)
+        torch.testing.assert_close(train_z[:, 0, 0, 0], torch.tensor([0.0, 50 / 255]))
+        cached.cache(encoder, "test", 2, limit=1)
+        batch = next(online.batches(online.build_dataset("test")))
+        preview = next(cached.batches(cached.build_dataset("test")))
+        self.assertEqual(preview.metadata["anomaly"].tolist(), [False, True])
+        for k in (1, 3):
+            expected = Scorer(model, online, "euler", 0.9, k)(batch)
+            actual = Scorer(detector, cached, "euler", 0.9, k)(preview)
+            torch.testing.assert_close(actual, expected)
+
+    def test_train_resume_and_evaluate(self):
+        self.make_bottle()
         with patch(
             "sys.argv",
             [

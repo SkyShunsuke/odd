@@ -1,0 +1,70 @@
+{
+  "mvtec_ad": {
+    "url": "https://mvtec-datasets.com/datasets/mvtec_anomaly_detection/mvtec_anomaly_detection.tar.xz",
+    "sha256": "cf4313b13603bec67abb49ca959488f7eedce2a9f7795ec54446c649ac98cd3d"
+  },
+  "visa": {
+    "url": "https://amazon-visual-anomaly.s3.us-west-2.amazonaws.com/VisA_20220922.tar",
+    "sha256": "2eb8690c803ab37de0324772964100169ec8ba1fa3f7e94291c9ca673f40f362"
+  },
+  "mpdd": {
+    "# Public mirror of the original MPDD directory layout": "# Public mirror of the original MPDD directory layout.",
+    "url": "https://huggingface.co/datasets/meksamiao/mpdd/resolve/7b6f213b2203f696b7018e8d94033fce6aacb30b/MPDD.zip",
+    "sha256": "69f8da73eea4a31451a50251e5c261e83e0c53f2d1a39a7d4dfc78b5c434ddd6"
+  },
+  "realiad": {
+    "hub": "Real-IAD/Real-IAD",
+    "revision": "6713deac4c5fb286c2139b2d674258a25af5ddde"
+  },
+  "hr_stc": {
+    "drive_folder": "1VyuyJ3vluj02B-mme9rg-HnCJCO6YsIW"
+  },
+  "hr_ubn": {
+    "drive_folder": "1h-dBNkAZdmgtlRd-TB8ScyHLshogTrLb"
+  },
+  "real3d_ad": {
+    "drive_file": "1oM4qjhlIMsQc_wiFIFIVBvuuR8nyk2k0",
+    "filename": "real3d-ad-pcd.zip"
+  },
+  "anomalyshape": {
+    "url": "https://huggingface.co/datasets/Chopper233/Anomaly-ShapeNet/resolve/35ba778b185257289d821e38ad331c6e3a5fea7e/Anomaly-ShapeNet-v2.rar",
+    "sha256": "b3d5a6162bd8d780b34fab8f80920b848bed5ed4adac58a1508c9d3b5afa1dc0"
+  },
+  "smd": {
+    "url": "https://codeload.github.com/NetManAIOps/OmniAnomaly/zip/7fb0e0acf89ea49908896bcc9f9e80fcfff6baf4",
+    "filename": "OmniAnomaly.zip",
+    "sha256": "5bcce77823a9ed2ea872c733895ccb6a7edb40476306ab8626b49481803b831e"
+  },
+  "ucr": {
+    "url": "https://www.cs.ucr.edu/~eamonn/time_series_data_2018/UCR_TimeSeriesAnomalyDatasets2021.zip",
+    "sha256": "ac4b991c701e620ae9cc5ebd57ae45593a36cc9c0b6ed5e3c4b7e466cf4783d4"
+  },
+  "pointmae": {
+    "url": "https://github.com/Pang-Yatian/Point-MAE/releases/download/main/modelnet_8k.pth",
+    "sha256": "e8158ff52954566535af15003f88e005b5d842c751e015f063f5746602ce7f4e"
+  },
+  "mvtec_ad_2": {
+    "url": "https://mvtec-datasets.com/datasets/mvtec_ad2/mvtec_ad_2.tar.gz"
+  },
+  "mvtec_loco": {
+    "url": "https://mvtec-datasets.com/datasets/mvtec_loco_anomaly_detection/mvtec_loco_anomaly_detection.tar.xz"
+  },
+  "mvtec_3dad": {
+    "url": "https://mvtec-datasets.com/datasets/mvtec_3d_anomaly_detection/mvtec_3d_anomaly_detection.tar.xz"
+  },
+  "btad": {
+    "url": "https://avires.dimi.uniud.it/papers/btad/btad.zip",
+    "sha256": "461c9387e515bfed41ecaae07c50cf6b10def647b36c9e31d239ab2736b10d2a"
+  },
+  "tcad": {
+    "drive_file": "1BIX0H8TZp0wmrAnXPw8_aCAIX1j1Fzwz",
+    "filename": "3CAD.zip"
+  },
+  "grocery": {},
+  "viaduct": {},
+  "brats": {},
+  "resc": {},
+  "rsna": {},
+  "hist": {},
+  "camelyon": {}
+}

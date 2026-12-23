@@ -77,9 +77,24 @@ Custom grid overrides write to `custom_full_noise0/` with the default noise seed
 
 The empirical experiment pools every normal training patch and computes Eq. 4 in chunks. It stores about 1.06 MiB per training image on each device at 32 × 32 and compares every test patch with every training patch. This can be substantially slower than DiT. The implementation uses FP32 and Euler.
 
+## DiT-S on VAE latents
+
+The [notebook](notebooks/ODD_DiT_S_VAE.ipynb) demonstrates the image pipeline with a smaller detector. Its results are separate from Table 1. DiT-S uses 12 blocks, width 384, six attention heads and one token per latent location. The frozen KL-16 encoder maps each 256 × 256 RGB image to a 16 × 16 grid of 16 channels. We use the posterior mean scaled by 0.18215 from the FlowAD latent analysis. The decoder reverses this scaling for visualization. Detection uses latent residuals.
+
+Set `DATASET`, `CATEGORY`, `DATA_DIR`, `EPOCHS`, `TAU` and `STEPS` in the settings cell. The notebook trains on normal examples only and reuses the final checkpoint and one fixed noise draw across the sweep. Each run saves its checkpoint, training curve, metric table, image scores and figures under `logs/notebooks/`. Set `TRAIN = False` to evaluate an existing notebook checkpoint. Choose a new `RUN_NAME` before retraining to preserve past files.
+
+For offline use, set `ALLOW_DOWNLOADS = False` and point `VAE_WEIGHTS` to the [KL-16 checkpoint](https://huggingface.co/xwen99/mar-vae-kl16/blob/cc92c6872af17ade1c8d2adb61f435bcbd22ff72/kl16.ckpt) or place it at `data/pretrain_ckp/kl16.ckpt`. The loader verifies the file digest. The encoder and decoder architecture follows [MAR](https://github.com/LTH14/mar) and [latent diffusion](https://github.com/CompVis/latent-diffusion).
+
+The same preset is available from the command line. The CLI encodes each batch on demand. It supports `--backbone-weights PATH` for the KL-16 checkpoint.
+
+```bash
+python main.py train --dataset mvtec_ad --category bottle --model dit_s_vae
+python main.py eval --dataset mvtec_ad --category bottle --model dit_s_vae --steps 1 2 4 8 16 32
+```
+
 ## Additional data layouts
 
-Paths are relative to `--data-dir`. Preserve the class names in [src/datasets/image.py](src/datasets/image.py).
+See the [dataset guide](DATASETS.md) for downloads and local imports. Paths are relative to `--data-dir`. Preserve the class names in [src/datasets/image.py](src/datasets/image.py).
 
 | Dataset | Layout |
 |---|---|

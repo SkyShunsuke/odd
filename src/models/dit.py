@@ -81,9 +81,11 @@ class Block(nn.Module):
 
 
 class DiT(nn.Module):
-    """Predict velocity on a square grid of 272-channel normal image features."""
+    """Predict velocity on a square grid of image features or VAE latents."""
 
-    def __init__(self, classes, depth, width, heads, patch=2, resolution=32):
+    def __init__(
+        self, classes, depth, width, heads, patch=2, resolution=32, channels=272
+    ):
         super().__init__()
         if width % heads or width % 4 or resolution % patch:
             raise ValueError(
@@ -91,13 +93,14 @@ class DiT(nn.Module):
             )
         self.patch = patch
         self.grid = resolution // patch
-        self.patch_embed = nn.Conv2d(272, width, patch, stride=patch)
+        self.channels = channels
+        self.patch_embed = nn.Conv2d(channels, width, patch, stride=patch)
         self.t_embedder = TimeEmbedding(width)
         self.labels = nn.Embedding(classes, width)
         self.pos_embed = nn.Parameter(position_embedding(self.grid, width))
         self.blocks = nn.ModuleList(Block(width, heads) for _ in range(depth))
         self.norm = nn.LayerNorm(width, elementwise_affine=False, eps=1e-6)
-        self.output = nn.Linear(width, patch * patch * 272)
+        self.output = nn.Linear(width, patch * patch * channels)
         self.modulation = nn.Sequential(nn.SiLU(), nn.Linear(width, 2 * width))
         self.initialize_weights()
 
@@ -124,7 +127,7 @@ class DiT(nn.Module):
         shift, scale = self.modulation(condition).chunk(2, dim=1)
         patches = self.output(modulate(self.norm(tokens), shift, scale))
         g, p = self.grid, self.patch
-        patches = patches.view(len(x), g, g, p, p, 272)
+        patches = patches.view(len(x), g, g, p, p, self.channels)
         return patches.permute(0, 5, 1, 3, 2, 4).reshape_as(x)
 
 
